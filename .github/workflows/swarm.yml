@@ -136,3 +136,6 @@ jobs:
           for slots in 1 2 3; do
             node scripts/agent-benchmark.ts "$slots"
           done
+      - name: Recovery benchmark
+        if: github.event_name == 'push' || inputs.operation == 'validate'
+        run: node scripts/recovery-benchmark.ts
