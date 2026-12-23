@@ -31,3 +31,7 @@ No release tag or merge is implied by this checklist. Human review is required.
 ## Concurrent delivery evidence
 
 Workflow #51 (https://github.com/en0ma/Swarm/actions/runs/51414291209) passed 47 tests and delivered issues 5, 6, 7 to draft PRs 3, 4, 5 in en0ma/swarm-canary. Peak active workers 3, shared gateway requests 6, one runner, one attempt per issue, all review with leases cleared. Simulated inference only; same target repository. Multi-repository delivery and real-model quality remain unverified.
+
+## Multi-repository acceptance
+
+Workflow 51426174332 (#67) passed 52 tests, zero failures, peak two concurrent agents and four simulated inference requests in one runner. Issues 8 and 9 reached review on attempt one, with draft PRs https://github.com/en0ma/swarm-canary/pull/6 and https://github.com/en0ma/swarm-canary-2/pull/1. Cross-project dependency release after actual merge remains unverified; no paid inference or automatic merges.
