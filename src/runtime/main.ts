@@ -11,7 +11,7 @@ import {workspace} from "./workspace.ts";
 import {containerAgent} from "./container-agent.ts";
 import {verify} from "./verify.ts";
 import {worker} from "./worker.ts";
-import {installationToken} from "../github/app.ts";
+import {withInstallationToken} from "../github/app.ts";
 import {githubApi} from "../publisher/github.ts";
 function required(name:string){const v=process.env[name];if(!v)throw Error("Missing "+name);return v;}
 if(process.env.SWARM_ENABLE_LIVE!=="yes")throw Error("Live execution disabled");
@@ -34,19 +34,21 @@ const g=await gateway({endpoint:resource.endpoint,key,model,maxRequests:60,maxTo
 try{
  await session(q,{maxAgents:3,deadline,projects:new Set(registry.keys()),projectLimits:new Map([...registry].map(([id,p])=>[id,p.maxAgents])),recover:async job=>{
  const p=registry.get(job.project)!;
- const credential=await installationToken({appId,privateKey,installationId,repositoryId:p.repositoryId});
- const api=githubApi(p.repository,credential.token);
+ return withInstallationToken({appId,privateKey,installationId,repositoryId:p.repositoryId},async token=>{
+ const api=githubApi(p.repository,token);
  const identity=await api("GET","");
  if(identity.id!==p.repositoryId||identity.private!==false)throw Error("Repository identity mismatch");
  return observeInterrupted(api,p.repository.split("/")[0],job.id,p.branch);
+ });
  },worker:async job=>{
  signal.throwIfAborted();
  const p=registry.get(job.project)!;
- const credential=await installationToken({appId,privateKey,installationId,repositoryId:p.repositoryId});
- const api=githubApi(p.repository,credential.token);
+ return withInstallationToken({appId,privateKey,installationId,repositoryId:p.repositoryId},async token=>{
+ const api=githubApi(p.repository,token);
  const identity=await api("GET","");
  if(identity.id!==p.repositoryId||identity.private!==false)throw Error("Repository identity mismatch or private checkout unsupported");
  return worker(job,p,{checkout:workspace,api,agent:opts=>containerAgent({...opts,image,gatewayUrl:g.url,gatewayToken:g.token,timeoutMs:Math.max(1,Math.min(p.agentTimeoutMs,deadline-Date.now()))}),verify:(checkout,commands)=>verify(checkout,commands,image,p.verifyTimeoutMs)});
+ });
  }});
 }finally{await g.close();}
 });
