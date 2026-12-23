@@ -6,6 +6,8 @@
 - Real scoped App authentication and draft PR publication.
 - Live issue reconciliation and approval/lease admission.
 
+- Full live issue-to-isolated-Pi-to-draft-PR delivery using simulated model responses: issue #4, target PR #2, workflow #45. One attempt, lease cleared, review state. See https://github.com/en0ma/Swarm/actions/runs/51387748517 and https://github.com/en0ma/swarm-canary/pull/2.
+
 ## Before merging
 - Review development PR #1 and its latest CI.
 - Keep automatic merging and paid inference disabled.
@@ -15,7 +17,7 @@
 ## Before real inference
 - Validate RunPod endpoint, model tool calling and actual pricing.
 - Enforce input/output budget and cancellation; verify independent resource expiry where applicable.
-- Build an immutable worker image and test the actual agent-to-publisher pipeline.
+- Validate the immutable worker image and agent-to-publisher pipeline against real model responses (simulated end-to-end delivery already passed).
 - Run a narrowly scoped disposable canary with explicit operator authorization.
 - Verify recovery after cancellation, timeout and partial publication.
 
