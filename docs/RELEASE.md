@@ -35,3 +35,7 @@ Workflow #51 (https://github.com/en0ma/Swarm/actions/runs/51414291209) passed 47
 ## Multi-repository acceptance
 
 Workflow 51426174332 (#67) passed 52 tests, zero failures, peak two concurrent agents and four simulated inference requests in one runner. Issues 8 and 9 reached review on attempt one, with draft PRs https://github.com/en0ma/swarm-canary/pull/6 and https://github.com/en0ma/swarm-canary-2/pull/1. Cross-project dependency release after actual merge remains unverified; no paid inference or automatic merges.
+
+## Cross-project dependency acceptance
+
+Workflow #70 (51429058170) passed 52 tests with zero failures. After human merge of swarm-canary-2 PR #1, issue 9 was automatically closed as done and dependent issue 10 delivered https://github.com/en0ma/swarm-canary/pull/7 on its first attempt. Peak one agent, two simulated inference requests. M3 functional acceptance complete; real inference and production hardening remain outstanding.
