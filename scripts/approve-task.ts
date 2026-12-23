@@ -1,4 +1,4 @@
-import {approvalFingerprint} from "../src/github/approval.ts";
+import {approvalFingerprint,approvalLabel} from "../src/github/approval.ts";
 import {leaseMetadata} from "../src/github/lease.ts";
 import {projects} from "../src/projects.ts";
 const repo=process.env.GITHUB_REPOSITORY,token=process.env.GITHUB_TOKEN;
@@ -22,5 +22,5 @@ if(!registry.has(meta.project)||!Array.isArray(meta.dependsOn)||!meta.dependsOn.
 const labels=row.labels.map((l:{name:string})=>l.name);
 const lease=leaseMetadata(labels);
 if(lease.attempts!==0||lease.leaseUntil||labels.some((l:string)=>["swarm:running","swarm:review","swarm:done","swarm:failed","swarm:blocked"].includes(l)))throw Error("Previously executed or blocked task requires reconciliation");
-await api("PATCH",{labels:[...labels.filter((l:string)=>!l.startsWith("swarm:approved:")&&l!=="swarm:ready"),"swarm:approved:"+fingerprint.slice(0,24),"swarm:ready"]});
+await api("PATCH",{labels:[...labels.filter((l:string)=>!l.startsWith("swarm:approved:")&&l!=="swarm:ready"),approvalLabel(row),"swarm:ready"]});
 console.log("Approved task #"+id+" at "+fingerprint);
