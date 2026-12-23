@@ -19,7 +19,13 @@ const fingerprint=approvalFingerprint({number:4,title:"Canary: full isolated age
 const list=async()=>{const j=(await q.list()).find(j=>j.id===4);assert.ok(j&&j.fingerprint===fingerprint);return [j];};
 const [initial]=await list();
 console.log("Canary admission: "+JSON.stringify({state:initial.state,attempts:initial.attempts,leaseUntil:initial.leaseUntil,dependsOn:initial.dependsOn,project:initial.project}));
-if(initial.state==="blocked")throw Error("Canary blocked before dispatch; inspect approval and lease metadata");
+if(initial.state==="blocked"){
+ const r=await fetch("https://api.github.com/repos/en0ma/Swarm/issues/4",{headers:{authorization:"Bearer "+required("GITHUB_TOKEN"),accept:"application/vnd.github+json"},signal:AbortSignal.timeout(30000)});
+ if(!r.ok)throw Error("Issue inspection failed "+r.status);
+ const row=await r.json();
+ console.log(JSON.stringify({reason:initial.admissionReason,issueState:row.state,labels:row.labels.map((l:any)=>l.name),expectedApproval:"swarm:approved:"+fingerprint.slice(0,24),actualFingerprint:approvalFingerprint(row)}));
+ throw Error("Canary blocked before dispatch: "+initial.admissionReason);
+}
 assert.equal(initial.project,"canary");
 if(initial.state==="done"){console.log("Canary already completed");process.exit(0);}
 const credential=await installationToken({appId:required("SWARM_APP_ID"),privateKey:required("SWARM_APP_KEY"),installationId:Number(required("SWARM_INSTALLATION_ID")),repositoryId:1508872411});
