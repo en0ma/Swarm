@@ -1,0 +1,3 @@
+# Worker pipeline prototype
+
+Public repository checkout uses a disposable clone with no credentials and removes Git metadata before handing source to a worker. Private repository support is not implemented. The Unix socket relay and worker loopback proxy provide a proposed transport without granting external network access. The relay socket must be mounted exclusively into the assigned worker and ownership aligned with its UID; this Docker integration is not implemented or tested yet. Gateway budgets are session-wide, not per-task. The execution function enforces agent success then verification then publication using injected callbacks; actual trusted publishing and scheduler wiring remain pending. Do not activate live execution. Tests use fake adapters and no GPU.
