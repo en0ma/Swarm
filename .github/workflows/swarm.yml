@@ -1,6 +1,10 @@
 name: Swarm
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+      - feat/worker-runtime
 concurrency:
   group: swarm-runtime
   cancel-in-progress: false
