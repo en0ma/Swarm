@@ -16,3 +16,28 @@ test("expired session rejects inference without consuming budget",async()=>{
  assert.deepEqual(g.usage(),{requests:0,reserved:0,active:0});
  }finally{await g.close();}
 });
+
+test("shared gateway enforces concurrency and cumulative output reservation",async()=>{
+ let release!:()=>void;
+ const hold=new Promise<void>(resolve=>{release=resolve;});
+ let entered=0;
+ const g=await gateway({endpoint:"https://example.invalid/v1",key:"secret",model:"test",maxRequests:10,maxTokens:300,maxConcurrent:3},async()=>{
+ entered++;await hold;return Response.json({ok:true});
+ });
+ const send=()=>fetch(g.url+"/chat/completions",{method:"POST",headers:{authorization:"Bearer "+g.token},body:JSON.stringify({max_tokens:100})});
+ const pending=[send(),send(),send()];
+ try{
+ const deadline=Date.now()+5000;
+ while(entered<3&&Date.now()<deadline)await new Promise(r=>setTimeout(r,10));
+ assert.equal(entered,3);
+ const overflow=await send();
+ assert.equal(overflow.status,429);
+ assert.deepEqual(await overflow.json(),{error:"Concurrency limit"});
+ release();
+ for(const r of await Promise.all(pending)){assert.equal(r.status,200);await r.json();}
+ const exhausted=await send();
+ assert.equal(exhausted.status,429);
+ assert.deepEqual(await exhausted.json(),{error:"Budget limit"});
+ assert.deepEqual(g.usage(),{requests:3,reserved:300,active:0});
+ }finally{release();await Promise.allSettled(pending);await g.close();}
+});
