@@ -1,3 +1,7 @@
+import {randomUUID} from "node:crypto";
+import {beam} from "../inference/beam.ts";
+import {withInference} from "../inference/lifecycle.ts";
+import {budgetWindow} from "../inference/budget.ts";
 import {projects} from "../projects.ts";
 import {queue} from "../github/queue.ts";
 import {observeInterrupted} from "../kernel/recover-session.ts";
@@ -20,9 +24,15 @@ if(!authors.size||[...authors].some(s=>!/^[a-z0-9][a-z0-9-]{0,38}$/.test(s)))thr
 const q=queue(required("GITHUB_REPOSITORY"),required("SWARM_QUEUE_TOKEN"),authors);
 const appId=required("SWARM_APP_ID"),privateKey=required("SWARM_APP_KEY"),installationId=Number(required("SWARM_INSTALLATION_ID"));
 const endpoint=required("SWARM_INFERENCE_ENDPOINT"),key=required("SWARM_INFERENCE_KEY"),model=required("SWARM_MODEL");
-const g=await gateway({endpoint,key,model,maxRequests:60,maxTokens:120000,maxConcurrent:3});
+if(required("SWARM_PROVIDER")!=="beam")throw Error("Only managed Beam endpoints are enabled");
+const startupMs=120000,cleanupMs=60000;
+const {runtimeMs}=budgetWindow({budgetUsd:Number(required("SWARM_SESSION_BUDGET_USD")),hourlyUsd:Number(required("SWARM_ESTIMATED_HOURLY_USD")),startupMs,cleanupMs,maxRuntimeMs:900000});
+const provider=beam({endpoint,token:key,model});
+await withInference(provider,{sessionId:randomUUID(),startupMs,runtimeMs},async(resource,signal)=>{
+const deadline=Date.now()+runtimeMs;
+const g=await gateway({endpoint:resource.endpoint,key,model,maxRequests:60,maxTokens:120000,maxConcurrent:3,signal});
 try{
- await session(q,{maxAgents:3,deadline:Date.now()+15*60000,projects:new Set(registry.keys()),recover:async job=>{
+ await session(q,{maxAgents:3,deadline,projects:new Set(registry.keys()),recover:async job=>{
  const p=registry.get(job.project)!;
  const credential=await installationToken({appId,privateKey,installationId,repositoryId:p.repositoryId});
  const api=githubApi(p.repository,credential.token);
@@ -30,11 +40,13 @@ try{
  if(identity.id!==p.repositoryId||identity.private!==false)throw Error("Repository identity mismatch");
  return observeInterrupted(api,p.repository.split("/")[0],job.id,p.branch);
  },worker:async job=>{
+ signal.throwIfAborted();
  const p=registry.get(job.project)!;
  const credential=await installationToken({appId,privateKey,installationId,repositoryId:p.repositoryId});
  const api=githubApi(p.repository,credential.token);
  const identity=await api("GET","");
  if(identity.id!==p.repositoryId||identity.private!==false)throw Error("Repository identity mismatch or private checkout unsupported");
- return worker(job,p,{checkout:workspace,api,agent:opts=>containerAgent({...opts,image,gatewayUrl:g.url,gatewayToken:g.token,timeoutMs:600000}),verify:(checkout,commands)=>verify(checkout,commands,image)});
+ return worker(job,p,{checkout:workspace,api,agent:opts=>containerAgent({...opts,image,gatewayUrl:g.url,gatewayToken:g.token,timeoutMs:Math.max(1,Math.min(600000,deadline-Date.now()))}),verify:(checkout,commands)=>verify(checkout,commands,image)});
  }});
 }finally{await g.close();}
+});
