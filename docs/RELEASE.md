@@ -39,3 +39,5 @@ Workflow 51426174332 (#67) passed 52 tests, zero failures, peak two concurrent a
 ## Cross-project dependency acceptance
 
 Workflow #70 (51429058170) passed 52 tests with zero failures. After human merge of swarm-canary-2 PR #1, issue 9 was automatically closed as done and dependent issue 10 delivered https://github.com/en0ma/swarm-canary/pull/7 on its first attempt. Peak one agent, two simulated inference requests. M3 functional acceptance complete; real inference and production hardening remain outstanding.
+
+- Planner journal acceptance: run 51435588950, 60 tests passed; canonical issues 11/12 recovered, fresh issues 15/16 reused. Run 51436688498 delivered greeting module in canary PR 8 with two simulated inference calls. Operator merge verified; dependent test pending.
