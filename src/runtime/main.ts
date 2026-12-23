@@ -32,7 +32,7 @@ await withInference(provider,{sessionId:randomUUID(),startupMs,runtimeMs},async(
 const deadline=Date.now()+runtimeMs;
 const g=await gateway({endpoint:resource.endpoint,key,model,maxRequests:60,maxTokens:120000,maxConcurrent:3,signal});
 try{
- await session(q,{maxAgents:3,deadline,projects:new Set(registry.keys()),recover:async job=>{
+ await session(q,{maxAgents:3,deadline,projects:new Set(registry.keys()),projectLimits:new Map([...registry].map(([id,p])=>[id,p.maxAgents])),recover:async job=>{
  const p=registry.get(job.project)!;
  const credential=await installationToken({appId,privateKey,installationId,repositoryId:p.repositoryId});
  const api=githubApi(p.repository,credential.token);
@@ -46,7 +46,7 @@ try{
  const api=githubApi(p.repository,credential.token);
  const identity=await api("GET","");
  if(identity.id!==p.repositoryId||identity.private!==false)throw Error("Repository identity mismatch or private checkout unsupported");
- return worker(job,p,{checkout:workspace,api,agent:opts=>containerAgent({...opts,image,gatewayUrl:g.url,gatewayToken:g.token,timeoutMs:Math.max(1,Math.min(600000,deadline-Date.now()))}),verify:(checkout,commands)=>verify(checkout,commands,image)});
+ return worker(job,p,{checkout:workspace,api,agent:opts=>containerAgent({...opts,image,gatewayUrl:g.url,gatewayToken:g.token,timeoutMs:Math.max(1,Math.min(p.agentTimeoutMs,deadline-Date.now()))}),verify:(checkout,commands)=>verify(checkout,commands,image,p.verifyTimeoutMs)});
  }});
 }finally{await g.close();}
 });
