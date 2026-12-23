@@ -1,5 +1,6 @@
 import {projects} from "../projects.ts";
 import {queue} from "../github/queue.ts";
+import {observeInterrupted} from "../kernel/recover-session.ts";
 import {session} from "../kernel/session.ts";
 import {gateway} from "./gateway.ts";
 import {workspace} from "./workspace.ts";
@@ -19,7 +20,14 @@ const appId=required("SWARM_APP_ID"),privateKey=required("SWARM_APP_KEY"),instal
 const endpoint=required("SWARM_INFERENCE_ENDPOINT"),key=required("SWARM_INFERENCE_KEY"),model=required("SWARM_MODEL");
 const g=await gateway({endpoint,key,model,maxRequests:60,maxTokens:120000,maxConcurrent:3});
 try{
- await session(q,{maxAgents:3,deadline:Date.now()+15*60000,projects:new Set(registry.keys()),worker:async job=>{
+ await session(q,{maxAgents:3,deadline:Date.now()+15*60000,projects:new Set(registry.keys()),recover:async job=>{
+ const p=registry.get(job.project)!;
+ const credential=await installationToken({appId,privateKey,installationId,repositoryId:p.repositoryId});
+ const api=githubApi(p.repository,credential.token);
+ const identity=await api("GET","");
+ if(identity.id!==p.repositoryId||identity.private!==false)throw Error("Repository identity mismatch");
+ return observeInterrupted(api,p.repository.split("/")[0],job.id,p.branch);
+ },worker:async job=>{
  const p=registry.get(job.project)!;
  const credential=await installationToken({appId,privateKey,installationId,repositoryId:p.repositoryId});
  const api=githubApi(p.repository,credential.token);
