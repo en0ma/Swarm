@@ -1,5 +1,6 @@
+import {approved,approvalFingerprint} from "./approval.ts";
 import type {Task} from "../kernel.ts";
-export type Job=Task & {prompt:string;attempts:number};
+export type Job=Task & {prompt:string;attempts:number;fingerprint?:string};
 export function queue(repo:string,token:string,trustedAuthors:ReadonlySet<string>=new Set()){
  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||repo.split("/").some(p=>p==="."||p===".."))throw Error("Invalid control repository");
  async function api(method:string,path:string,body?:unknown){
@@ -21,17 +22,18 @@ export function queue(repo:string,token:string,trustedAuthors:ReadonlySet<string
  if(typeof meta.project!=="string"||!Array.isArray(meta.dependsOn)||!meta.dependsOn.every((n:unknown)=>Number.isSafeInteger(n)&&Number(n)>0))throw Error("Invalid task "+row.number);
  const active=["ready","running","review","failed","blocked","done"].filter(s=>labels.includes("swarm:"+s));
  const state=active.length===1?(row.state==="closed"&&active[0]==="done"?"done":row.state==="open"&&active[0]!=="done"?active[0]:"blocked"):"blocked";
- jobs.push({id:row.number,project:meta.project,dependsOn:meta.dependsOn,priority:Number.isFinite(meta.priority)?meta.priority:0,state,prompt:row.title+"\n"+row.body,attempts:0});
+ jobs.push({id:row.number,project:meta.project,dependsOn:meta.dependsOn,priority:Number.isFinite(meta.priority)?meta.priority:0,state:state==="ready"&&!approved(row,labels)?"blocked":state,fingerprint:approvalFingerprint(row),prompt:row.title+"\n"+row.body,attempts:0});
  }
  if(rows.length<100)return jobs;
  }
  throw Error("Queue pagination limit");
  },
- async transition(id:number,expected:string,next:string){
+ async transition(id:number,expected:string,next:string,fingerprint?:string){
  if(!Number.isSafeInteger(id)||id<1||!["ready","running","review","failed","blocked"].includes(expected)||!["ready","running","review","failed","blocked","done"].includes(next))throw Error("Invalid transition");
  const row=await api("GET","/issues/"+id);
  const labels=row.labels.map((l:any)=>l.name);
  if(row.state!=="open"||!labels.includes("swarm:"+expected)||labels.filter((l:string)=>["ready","running","review","failed","blocked","done"].some(s=>l==="swarm:"+s)).length!==1)throw Error("Issue state changed");
+ if(expected==="ready"&&next==="running"&&(!trustedAuthors.has(String(row.user?.login??"").toLowerCase())||!approved(row,labels)||fingerprint!==approvalFingerprint(row)))throw Error("Task approval changed");
  // Single trusted runner is required; GitHub label updates are not CAS.
  await api("PATCH","/issues/"+id,{state:next==="done"?"closed":"open",labels:[...labels.filter((l:string)=>!["ready","running","review","failed","blocked","done"].some(s=>l==="swarm:"+s)),"swarm:"+next]});
  },
