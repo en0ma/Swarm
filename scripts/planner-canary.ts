@@ -13,3 +13,7 @@ const second=await publishPlan(plan,opts);
 assert.deepEqual(first,second);
 assert.equal(first.issued.size,2);
 console.log("Planner canary: "+JSON.stringify({digest:first.digest,issues:[...first.issued]}));
+
+assert.deepEqual([...first.issued],[["module",11],["test",12]]);
+const fresh={...plan,goal:"Journal acceptance: greeting module and test",tasks:plan.tasks.map(t=>({...t,title:"Journal acceptance: "+t.key}))};
+const a=await publishPlan(fresh,opts);const b=await publishPlan(fresh,opts);assert.deepEqual(a,b);assert.equal(a.issued.size,2);assert.ok([...a.issued.values()].every(n=>n>14));console.log("Journal acceptance: "+JSON.stringify({issues:[...a.issued]}));
