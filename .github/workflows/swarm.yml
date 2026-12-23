@@ -28,3 +28,10 @@ jobs:
       - run: npm start
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      - name: Verify canary GitHub App credentials
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/feat/worker-runtime'
+        run: node scripts/app-preflight.ts
+        env:
+          SWARM_APP_ID: ${{ secrets.SWARM_APP_ID }}
+          SWARM_APP_KEY: ${{ secrets.SWARM_APP_KEY }}
+          SWARM_INSTALLATION_ID: ${{ secrets.SWARM_INSTALLATION_ID }}
