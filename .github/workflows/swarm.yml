@@ -127,3 +127,6 @@ jobs:
       - name: Scheduler benchmark
         if: github.event_name == 'push' || inputs.operation == 'validate'
         run: node scripts/benchmark.ts
+      - name: Container startup benchmark
+        if: github.event_name == 'push' || inputs.operation == 'validate'
+        run: node scripts/container-benchmark.ts
