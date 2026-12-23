@@ -1,6 +1,6 @@
 import {createServer} from "node:http";
 import {randomBytes} from "node:crypto";
-export async function gateway(opts:{endpoint:string;key:string;model:string;maxRequests:number;maxTokens:number;maxConcurrent:number;signal?:AbortSignal}) {
+export async function gateway(opts:{endpoint:string;key:string;model:string;maxRequests:number;maxTokens:number;maxConcurrent:number;signal?:AbortSignal},request:typeof fetch=fetch) {
  const url=new URL(opts.endpoint.replace(/\/$/,"")+"/chat/completions");
  if(url.protocol!=="https:") throw Error("HTTPS endpoint required");
  const token=randomBytes(32).toString("hex");
@@ -19,7 +19,7 @@ export async function gateway(opts:{endpoint:string;key:string;model:string;maxR
    if(!Number.isSafeInteger(n)||n<1||n>8192||input.n>1||requests>=opts.maxRequests||reserved+n>opts.maxTokens) return reply(429,{error:"Budget limit"});
    if(opts.signal?.aborted)return reply(429,{error:"Session expired"});
    requests++;reserved+=n;
-   const upstream=await fetch(url,{method:"POST",redirect:"error",headers:{authorization:"Bearer "+opts.key,"content-type":"application/json"},body:JSON.stringify({...input,model:opts.model,max_tokens:n,max_completion_tokens:undefined,n:1}),signal:AbortSignal.any([AbortSignal.timeout(120000),...(opts.signal?[opts.signal]:[])])});
+   const upstream=await request(url,{method:"POST",redirect:"error",headers:{authorization:"Bearer "+opts.key,"content-type":"application/json"},body:JSON.stringify({...input,model:opts.model,max_tokens:n,max_completion_tokens:undefined,n:1}),signal:AbortSignal.any([AbortSignal.timeout(120000),...(opts.signal?[opts.signal]:[])])});
    res.writeHead(upstream.status,{"content-type":upstream.headers.get("content-type")??"application/json"});
    if(upstream.body) for await(const chunk of upstream.body) res.write(chunk);
    res.end();
