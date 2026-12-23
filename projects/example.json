@@ -1,0 +1,13 @@
+{
+  "id": "example",
+  "repository": "en0ma/example",
+  "branch": "main",
+  "engine": "pi",
+  "model": "coding-default",
+  "maxAgents": 2,
+  "verify": [
+    "npm test"
+  ],
+  "autoMerge": false,
+  "monthlyBudgetUsd": 20
+}
