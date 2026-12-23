@@ -8,7 +8,7 @@ export async function dispatch(tasks:Task[],opts:{maxAgents:number;deadline:numb
  });
 }
 
-export async function dispatchWaves<T extends Task>(opts:{list:()=>Promise<T[]>;maxAgents:number;deadline:number;now?:()=>number;run:(task:T)=>Promise<void>;maxWaves?:number}){
+export async function dispatchWaves<T extends Task>(opts:{list:()=>Promise<T[]>;maxAgents:number;deadline:number;now?:()=>number;run:(task:T)=>Promise<void>;maxWaves?:number;projectLimits?:ReadonlyMap<string,number>}){
  const now=opts.now??Date.now,seen=new Set<number>();
  const maxWaves=opts.maxWaves??20;
  if(!Number.isSafeInteger(maxWaves)||maxWaves<1)throw Error("Invalid wave limit");
@@ -17,8 +17,10 @@ export async function dispatchWaves<T extends Task>(opts:{list:()=>Promise<T[]>;
  assertAcyclic(tasks);
  const eligible=ready(tasks).filter(t=>!seen.has(t.id)) as T[];
  if(!eligible.length)return;
+ const selected:T[]=[],counts=new Map<string,number>();
+ for(const task of eligible){const limit=opts.projectLimits?.get(task.project)??opts.maxAgents;if(!Number.isSafeInteger(limit)||limit<1)throw Error("Invalid project concurrency");const count=counts.get(task.project)??0;if(count>=limit)continue;selected.push(task);counts.set(task.project,count+1);if(selected.length>=opts.maxAgents)break;}
  const errors:unknown[]=[];
- await pool(eligible,opts.maxAgents,async task=>{
+ await pool(selected,opts.maxAgents,async task=>{
  if(now()>=opts.deadline||errors.length)return;
  seen.add(task.id);
  try{await opts.run(task);}catch(e){errors.push(e);}
