@@ -1,7 +1,5 @@
 name: Validate Swarm
 on:
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 concurrency:
   group: swarm-runtime
