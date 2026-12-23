@@ -12,3 +12,12 @@ export async function installationToken(opts:{appId:string;privateKey:string;ins
  if(!data.token)throw Error("Missing installation token");
  return data;
 }
+
+export async function revokeInstallationToken(token:string){
+ const r=await fetch("https://api.github.com/installation/token",{method:"DELETE",redirect:"error",headers:{authorization:"Bearer "+token,accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},signal:AbortSignal.timeout(30000)});
+ if(r.status!==204)throw Error("Installation token revocation uncertain: "+r.status);
+}
+export async function withInstallationToken<T>(opts:Parameters<typeof installationToken>[0],run:(token:string)=>Promise<T>,ops={issue:installationToken,revoke:revokeInstallationToken}):Promise<T>{
+ const credential=await ops.issue(opts);
+ try{return await run(credential.token);}finally{await ops.revoke(credential.token);}
+}
