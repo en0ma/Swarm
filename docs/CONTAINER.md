@@ -1,0 +1,3 @@
+# Container integration prototype
+
+The container agent launches a digest-pinned image with network disabled, a read-only root filesystem, non-root runner UID/GID, limited resources and only workspace plus inference socket mounts. The image must contain Node 22+, a pinned Pi installation and the trusted entry.ts, process.ts and worker-proxy.ts files in /opt/swarm. Image construction and Pi CLI compatibility have not been verified. The local dummy API key is not a provider credential. The host relay injects the gateway token. Docker cleanup failures block publication. This prototype assumes a Linux runner with Docker and no UID remapping. Do not activate until container isolation and cleanup are tested. Verification container integration remains pending.
