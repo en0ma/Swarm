@@ -25,3 +25,18 @@ test("wave failure drains active workers and prevents further admissions",async(
  }}),/Wave failed/);
  assert.ok(drained);assert.deepEqual(ran,[1,2]);
 });
+
+test("project quotas bound active workers across waves",async()=>{
+ const jobs=[task(1),task(2),task(3),task(4,[],"b"),task(5,[],"b")];
+ const active=new Map<string,number>();let total=0,peak=0;
+ await dispatchWaves({list:async()=>jobs,maxAgents:3,projectLimits:new Map([["a",1],["b",2]]),deadline:Date.now()+10000,run:async t=>{
+ const n=(active.get(t.project)??0)+1;active.set(t.project,n);assert.ok(n<=(t.project==="a"?1:2));peak=Math.max(peak,++total);
+ await new Promise(r=>setTimeout(r,10));total--;active.set(t.project,(active.get(t.project)??1)-1);t.state="done";
+ }});
+ assert.equal(peak,3);assert.ok(jobs.every(t=>t.state==="done"));
+});
+test("single slot rotates projects despite competing priorities",async()=>{
+ const jobs=[{...task(1),priority:100},{...task(2),priority:90},task(3,[],"b"),task(4,[],"c")];const order:number[]=[];
+ await dispatchWaves({list:async()=>jobs,maxAgents:1,deadline:Date.now()+10000,run:async t=>{order.push(t.id);t.state="done";}});
+ assert.deepEqual(order,[1,3,4,2]);
+});
