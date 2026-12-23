@@ -18,7 +18,8 @@ export function queue(repo:string,token:string){
  if(!m)continue;
  const meta=JSON.parse(m[1]);
  if(typeof meta.project!=="string"||!Array.isArray(meta.dependsOn)||!meta.dependsOn.every((n:unknown)=>Number.isSafeInteger(n)&&Number(n)>0))throw Error("Invalid task "+row.number);
- const state=row.state==="closed"&&labels.includes("swarm:done")?"done":row.state==="open"&&labels.includes("swarm:ready")&&!labels.some((l:string)=>["swarm:running","swarm:blocked","swarm:review","swarm:failed"].includes(l))?"ready":"blocked";
+ const active=["ready","running","review","failed","blocked","done"].filter(s=>labels.includes("swarm:"+s));
+ const state=active.length===1?(row.state==="closed"&&active[0]==="done"?"done":row.state==="open"&&active[0]!=="done"?active[0]:"blocked"):"blocked";
  jobs.push({id:row.number,project:meta.project,dependsOn:meta.dependsOn,priority:Number.isFinite(meta.priority)?meta.priority:0,state,prompt:row.title+"\n"+row.body,attempts:0});
  }
  if(rows.length<100)return jobs;
@@ -26,12 +27,12 @@ export function queue(repo:string,token:string){
  throw Error("Queue pagination limit");
  },
  async transition(id:number,expected:string,next:string){
- if(!Number.isSafeInteger(id)||id<1||!["ready","running","review","failed","blocked"].includes(expected)||!["ready","running","review","failed","blocked"].includes(next))throw Error("Invalid transition");
+ if(!Number.isSafeInteger(id)||id<1||!["ready","running","review","failed","blocked"].includes(expected)||!["ready","running","review","failed","blocked","done"].includes(next))throw Error("Invalid transition");
  const row=await api("GET","/issues/"+id);
  const labels=row.labels.map((l:any)=>l.name);
- if(row.state!=="open"||!labels.includes("swarm:"+expected))throw Error("Issue state changed");
+ if(row.state!=="open"||!labels.includes("swarm:"+expected)||labels.filter((l:string)=>["ready","running","review","failed","blocked","done"].some(s=>l==="swarm:"+s)).length!==1)throw Error("Issue state changed");
  // Single trusted runner is required; GitHub label updates are not CAS.
- await api("PATCH","/issues/"+id,{labels:[...labels.filter((l:string)=>!["ready","running","review","failed","blocked"].some(s=>l==="swarm:"+s)),"swarm:"+next]});
+ await api("PATCH","/issues/"+id,{state:next==="done"?"closed":"open",labels:[...labels.filter((l:string)=>!["ready","running","review","failed","blocked","done"].some(s=>l==="swarm:"+s)),"swarm:"+next]});
  },
  async comment(id:number,body:string){if(!Number.isSafeInteger(id)||id<1)throw Error("Invalid issue");await api("POST","/issues/"+id+"/comments",{body});}
  };
