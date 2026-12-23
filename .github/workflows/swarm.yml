@@ -139,3 +139,6 @@ jobs:
       - name: Recovery benchmark
         if: github.event_name == 'push' || inputs.operation == 'validate'
         run: node scripts/recovery-benchmark.ts
+      - name: Cost sensitivity benchmark
+        if: github.event_name == 'push' || inputs.operation == 'validate'
+        run: node scripts/cost-benchmark.ts
