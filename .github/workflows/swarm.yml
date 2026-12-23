@@ -130,3 +130,9 @@ jobs:
       - name: Container startup benchmark
         if: github.event_name == 'push' || inputs.operation == 'validate'
         run: node scripts/container-benchmark.ts
+      - name: Isolated agent throughput benchmark
+        if: github.event_name == 'push' || inputs.operation == 'validate'
+        run: |
+          for slots in 1 2 3; do
+            node scripts/agent-benchmark.ts "$slots"
+          done
