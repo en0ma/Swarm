@@ -18,6 +18,9 @@ const body="<!-- swarm-task\n{\"project\":\"canary\",\"dependsOn\":[],\"priority
 const fingerprint=approvalFingerprint({number:4,title:"Canary: full isolated agent delivery",body,user:{login:"en0ma"}});
 const list=async()=>{const j=(await q.list()).find(j=>j.id===4);assert.ok(j&&j.fingerprint===fingerprint);return [j];};
 const [initial]=await list();
+console.log("Canary admission: "+JSON.stringify({state:initial.state,attempts:initial.attempts,leaseUntil:initial.leaseUntil,dependsOn:initial.dependsOn,project:initial.project}));
+if(initial.state==="blocked")throw Error("Canary blocked before dispatch; inspect approval and lease metadata");
+assert.equal(initial.project,"canary");
 if(initial.state==="done"){console.log("Canary already completed");process.exit(0);}
 const credential=await installationToken({appId:required("SWARM_APP_ID"),privateKey:required("SWARM_APP_KEY"),installationId:Number(required("SWARM_INSTALLATION_ID")),repositoryId:1508872411});
 try{
@@ -41,7 +44,7 @@ try{
  return api(method,path,body);
  }
  })});
- const [final]=await list();assert.ok(["review","done"].includes(final.state));
+ const [final]=await list();assert.ok(["review","done"].includes(final.state),"Unexpected final state: "+final.state+"; model calls: "+calls);
  console.log("Live isolated agent canary: "+final.state);
  }finally{await g.close();}
 }finally{
