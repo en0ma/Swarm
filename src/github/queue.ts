@@ -1,6 +1,6 @@
 import type {Task} from "../kernel.ts";
 export type Job=Task & {prompt:string;attempts:number};
-export function queue(repo:string,token:string){
+export function queue(repo:string,token:string,trustedAuthors:ReadonlySet<string>=new Set()){
  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||repo.split("/").some(p=>p==="."||p===".."))throw Error("Invalid control repository");
  async function api(method:string,path:string,body?:unknown){
  const r=await fetch("https://api.github.com/repos/"+repo+path,{method,redirect:"error",headers:{authorization:"Bearer "+token,accept:"application/vnd.github+json","content-type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
@@ -14,6 +14,7 @@ export function queue(repo:string,token:string){
  for(const row of rows){
  if(row.pull_request)continue;
  const labels=row.labels.map((l:any)=>l.name);
+ if(!trustedAuthors.has(String(row.user?.login??"").toLowerCase()))continue;
  const m=(row.body??"").match(/<!-- swarm-task\s*([\s\S]*?)-->/);
  if(!m)continue;
  const meta=JSON.parse(m[1]);
