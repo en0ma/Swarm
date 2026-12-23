@@ -1,4 +1,5 @@
-import {materialize,type PlannedIssue} from "./materialize.ts";
+import {materializeJournaled,type PlannedIssue} from "./materialize.ts";
+import {githubJournal} from "./github-journal.ts";
 export async function publishPlan(input:unknown,opts:{repository:string;token:string;author:string;registered:ReadonlySet<string>;request?:typeof fetch}){
  if(!/^[\w.-]+\/[\w.-]+$/.test(opts.repository)||!opts.token)throw Error("Invalid queue configuration");
  const request=opts.request??fetch;
@@ -7,5 +8,6 @@ export async function publishPlan(input:unknown,opts:{repository:string;token:st
  if(!r.ok)throw Error("GitHub issue API "+r.status);return r.json();
  };
  const normalize=(i:any):PlannedIssue=>({number:i.number,title:i.title,body:i.body??"",author:i.user?.login??""});
- return materialize(input,{registered:opts.registered,author:opts.author,list:async()=>{const rows:PlannedIssue[]=[];for(let page=1;page<=100;page++){const batch=await api("?state=all&per_page=100&page="+page);if(!Array.isArray(batch))throw Error("Invalid issue list");rows.push(...batch.filter(i=>!i.pull_request).map(normalize));if(batch.length<100)return rows;}throw Error("Issue listing limit exceeded");},create:async(title,body)=>normalize(await api("","POST",{title,body}))});
+ return materializeJournaled(input,{registered:opts.registered,author:opts.author,journal:githubJournal({repository:opts.repository,branch:"swarm-journal",token:opts.token,request}),get:async number=>normalize(await api("/"+number)),create:async(title,body)=>normalize(await api("","POST",{title,body}))});
 }
+
