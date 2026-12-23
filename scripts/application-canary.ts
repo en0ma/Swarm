@@ -24,9 +24,9 @@ if(initial.find(j=>j.id===16)?.state==="review"||initial.find(j=>j.id===16)?.sta
 const inspect=await runProcess("docker",["image","inspect","--format","{{.Id}}","swarm-worker:validation"],{cwd:process.cwd(),env:{PATH:"/usr/bin:/bin"},timeoutMs:10000});
  const image=inspect.output.trim();assert.equal(inspect.code,0);assert.match(image,/^sha256:[a-f0-9]{64}$/);
  const counts=new Map<number,number>();
- let active=0,peak=0;
+ let active=0,peak=0,current:number|undefined;
  const g=await gateway({endpoint:"https://example.invalid/v1",key:"fake",model:"swarm",maxRequests:2,maxTokens:16384,maxConcurrent:1},async(_url,init)=>{
- const input=JSON.parse(String(init?.body));const i=initial.find(j=>j.state==="ready"&&(j.id===15||initial.find(t=>t.id===15)?.state==="done"))?.id;assert.ok(i);const p=specs.get(i)!;
+ const input=JSON.parse(String(init?.body));const i=current;assert.ok(i);const p=specs.get(i)!;
  const calls=(counts.get(i)??0)+1;counts.set(i,calls);
  const delta=calls===1?{role:"assistant",tool_calls:[{index:0,id:"call_write",type:"function",function:{name:"write",arguments:JSON.stringify({path:p.path,content:p.content})}}]}:{role:"assistant",content:"Completed."};
  const chunk=(d:unknown,finish:string|null)=>({id:"mock-"+i+"-"+calls,object:"chat.completion.chunk",created:1,model:input.model,choices:[{index:0,delta:d,finish_reason:finish}]});
@@ -36,11 +36,11 @@ const inspect=await runProcess("docker",["image","inspect","--format","{{.Id}}",
  await session({...q,list},{maxAgents:2,projectLimits:new Map([["canary",1],["canary-2",1]]),deadline:Date.now()+180000,projects:new Set(["canary","canary-2"]),recover:j=>scoped(j.id,api=>observeInterrupted(api,"en0ma",j.id,"main")),worker:async j=>scoped(j.id,async api=>{
  if(j.id===16)assert.equal((await list()).find(t=>t.id===15)?.state,"done");
  const i=j.id,p=specs.get(i)!,{path,content}=p;
- active++;peak=Math.max(peak,active);
+ current=i;active++;peak=Math.max(peak,active);
  try{return await worker(j,{repository:p.repository,branch:"main",verify:j.id===16?[["node","--test","greeting.test.js"]]:[["node","-e","if(require('./greeting.js').greet()!=='hello swarm')process.exit(1)"]]},{
  checkout:workspace,agent:opts=>containerAgent({...opts,image,gatewayUrl:g.url,gatewayToken:g.token,timeoutMs:60000}),verify:(checkout,commands)=>verify(checkout,commands,image),
  api:async(method,p,body)=>{if(method==="POST"&&p==="/git/trees"){assert.deepEqual((body as any).tree,[{path,mode:"100644",type:"blob",content}]);assert.equal(counts.get(i),2);}return api(method,p,body);}
- });}finally{active--;}
+ });}finally{active--;current=undefined;}
  })});
  const final=await list();assert.ok(final.find(j=>j.id===15)?.state==="review"||final.find(j=>j.id===15)?.state==="done");console.log("Application delivery: "+JSON.stringify({peak,requests:g.usage().requests,states:final.map(j=>({id:j.id,state:j.state}))}));
  }finally{await g.close();}
