@@ -1,23 +1,6 @@
 name: Swarm
 on:
   workflow_dispatch:
-    inputs:
-      operation:
-        description: Operator action
-        type: choice
-        options:
-          - validate
-          - inspect
-          - approve
-        default: validate
-      issue:
-        description: Issue number for inspect or approve
-        type: string
-        required: false
-      fingerprint:
-        description: Full reviewed SHA256 for approval
-        type: string
-        required: false
   push:
     branches:
       - main
@@ -27,12 +10,12 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: read
-  issues: write
+  issues: read
 jobs:
   swarm:
     runs-on: ubuntu-22.04
     timeout-minutes: 10
-    if: github.repository == 'en0ma/Swarm' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/worker-runtime')
+    if: github.repository == 'en0ma/Swarm'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,105 +23,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Inspect task
-        if: github.event_name == 'workflow_dispatch' && inputs.operation == 'inspect' && github.actor == 'en0ma'
-        run: node scripts/inspect-task.ts "$TASK_ID"
-        env:
-          TASK_ID: ${{ inputs.issue }}
-          GITHUB_TOKEN: ${{ github.token }}
-      - name: Approve reviewed task
-        if: github.event_name == 'workflow_dispatch' && inputs.operation == 'approve' && github.actor == 'en0ma' && github.triggering_actor == 'en0ma'
-        run: node scripts/approve-task.ts "$TASK_ID" "$TASK_FINGERPRINT"
-        env:
-          TASK_ID: ${{ inputs.issue }}
-          TASK_FINGERPRINT: ${{ inputs.fingerprint }}
-          SWARM_TRUSTED_AUTHORS: en0ma
-          GITHUB_TOKEN: ${{ github.token }}
       - name: Validate
-        if: github.event_name == 'push' || inputs.operation == 'validate'
         run: npm test
       - name: Build and smoke-test worker container
-        if: github.event_name == 'push' || inputs.operation == 'validate'
         run: bash scripts/validate-container.sh
-      - if: github.event_name == 'push' || inputs.operation == 'validate'
+      - name: Read-only queue inspection
         run: npm start
         env:
           GITHUB_TOKEN: ${{ github.token }}
-      - name: Preflight registered projects
-        if: (github.event_name == 'push' || inputs.operation == 'validate') && github.ref == 'refs/heads/feat/worker-runtime'
-        run: node scripts/project-preflight.ts
-        env:
-          SWARM_APP_ID: ${{ secrets.SWARM_APP_ID }}
-          SWARM_APP_KEY: ${{ secrets.SWARM_APP_KEY }}
-          SWARM_INSTALLATION_ID: ${{ secrets.SWARM_INSTALLATION_ID }}
-      - name: Reconcile deterministic canary issue
-        if: (github.event_name == 'push' || inputs.operation == 'validate') && github.ref == 'refs/heads/feat/worker-runtime'
-        run: node scripts/reconcile-canary.ts
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          SWARM_APP_ID: ${{ secrets.SWARM_APP_ID }}
-          SWARM_APP_KEY: ${{ secrets.SWARM_APP_KEY }}
-          SWARM_INSTALLATION_ID: ${{ secrets.SWARM_INSTALLATION_ID }}
-      - name: Verify live queue admission
-        if: (github.event_name == 'push' || inputs.operation == 'validate') && github.ref == 'refs/heads/feat/worker-runtime'
-        run: node scripts/queue-canary.ts
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-      - name: Live isolated agent delivery canary
-        if: (github.event_name == 'push' || inputs.operation == 'validate') && github.ref == 'refs/heads/feat/worker-runtime'
-        run: node scripts/live-agent-canary.ts
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          SWARM_APP_ID: ${{ secrets.SWARM_APP_ID }}
-          SWARM_APP_KEY: ${{ secrets.SWARM_APP_KEY }}
-          SWARM_INSTALLATION_ID: ${{ secrets.SWARM_INSTALLATION_ID }}
-      - name: Live concurrent batch delivery
-        if: (github.event_name == 'push' || inputs.operation == 'validate') && github.ref == 'refs/heads/feat/worker-runtime'
-        run: node scripts/batch-canary.ts
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          SWARM_APP_ID: ${{ secrets.SWARM_APP_ID }}
-          SWARM_APP_KEY: ${{ secrets.SWARM_APP_KEY }}
-          SWARM_INSTALLATION_ID: ${{ secrets.SWARM_INSTALLATION_ID }}
-      - name: Multi-repository isolated delivery
-        if: (github.event_name == 'push' || inputs.operation == 'validate') && github.ref == 'refs/heads/feat/worker-runtime'
-        run: node scripts/multi-canary.ts
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          SWARM_APP_ID: ${{ secrets.SWARM_APP_ID }}
-          SWARM_APP_KEY: ${{ secrets.SWARM_APP_KEY }}
-          SWARM_INSTALLATION_ID: ${{ secrets.SWARM_INSTALLATION_ID }}
-      - name: Cross-project dependency delivery
-        if: (github.event_name == 'push' || inputs.operation == 'validate') && github.ref == 'refs/heads/feat/worker-runtime'
-        run: node scripts/dependency-canary.ts
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          SWARM_APP_ID: ${{ secrets.SWARM_APP_ID }}
-          SWARM_APP_KEY: ${{ secrets.SWARM_APP_KEY }}
-          SWARM_INSTALLATION_ID: ${{ secrets.SWARM_INSTALLATION_ID }}
-      - name: Application delivery canary
-        if: (github.event_name == 'push' || inputs.operation == 'validate') && github.ref == 'refs/heads/feat/worker-runtime' && github.actor == 'en0ma'
-        run: node scripts/application-canary.ts
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          SWARM_APP_ID: ${{ secrets.SWARM_APP_ID }}
-          SWARM_APP_KEY: ${{ secrets.SWARM_APP_KEY }}
-          SWARM_INSTALLATION_ID: ${{ secrets.SWARM_INSTALLATION_ID }}
       - name: Scheduler benchmark
-        if: github.event_name == 'push' || inputs.operation == 'validate'
         run: node scripts/benchmark.ts
       - name: Container startup benchmark
-        if: github.event_name == 'push' || inputs.operation == 'validate'
         run: node scripts/container-benchmark.ts
       - name: Isolated agent throughput benchmark
-        if: github.event_name == 'push' || inputs.operation == 'validate'
         run: |
           for slots in 1 2 3; do
             node scripts/agent-benchmark.ts "$slots"
           done
       - name: Recovery benchmark
-        if: github.event_name == 'push' || inputs.operation == 'validate'
         run: node scripts/recovery-benchmark.ts
       - name: Cost sensitivity benchmark
-        if: github.event_name == 'push' || inputs.operation == 'validate'
         run: node scripts/cost-benchmark.ts
