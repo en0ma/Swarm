@@ -49,7 +49,7 @@ try{
  const api=githubApi(p.repository,token);
  const identity=await api("GET","");
  if(identity.id!==p.repositoryId||identity.private!==false)throw Error("Repository identity mismatch or private checkout unsupported");
- return worker(job,p,{checkout:workspace,api,agent:opts=>containerAgent({...opts,image,gatewayUrl:g.url,gatewayToken:g.token,timeoutMs:Math.max(1,Math.min(p.agentTimeoutMs,deadline-Date.now()))}),verify:(checkout,commands)=>builds.run(()=>verify(checkout,commands,image,Math.max(1,Math.min(p.verifyTimeoutMs,deadline-Date.now()))),signal)});
+ return worker(job,p,{checkout:workspace,api,agent:opts=>containerAgent({...opts,image,gatewayUrl:g.url,gatewayToken:g.token,signal,timeoutMs:Math.max(1,Math.min(p.agentTimeoutMs,deadline-Date.now()))}),verify:(checkout,commands)=>builds.run(()=>verify(checkout,commands,image,Math.max(1,Math.min(p.verifyTimeoutMs,deadline-Date.now())),signal),signal)});
  });
  }});
 }finally{await g.close();}
