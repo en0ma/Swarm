@@ -1,4 +1,5 @@
 import {randomUUID} from "node:crypto";
+import {assertPaidProviderReady} from "../inference/release-gate.ts";
 import {beam} from "../inference/beam.ts";
 import {withInference} from "../inference/lifecycle.ts";
 import {budgetWindow} from "../inference/budget.ts";
@@ -16,6 +17,7 @@ import {withInstallationToken} from "../github/app.ts";
 import {githubApi} from "../publisher/github.ts";
 function required(name:string){const v=process.env[name];if(!v)throw Error("Missing "+name);return v;}
 if(process.env.SWARM_ENABLE_LIVE!=="yes")throw Error("Live execution disabled");
+assertPaidProviderReady(required("SWARM_PROVIDER"));
 const registry=await projects("projects");
 if(!registry.size)throw Error("No registered projects");
 const image=required("SWARM_WORKER_IMAGE");
