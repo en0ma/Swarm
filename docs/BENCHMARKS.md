@@ -18,5 +18,9 @@ Pi used scripted SSE responses with 100 ms artificial delay per request. Each ba
 - Begin real-model canary with one agent and one small approved task; increase concurrency only after measuring GPU memory, latency, correctness and cost.
 - Keep human merge, scoped installation tokens, offline worker containers, and bounded admission.
 - Serialize heavy builds before allowing arbitrary verification workloads; a dedicated heavy-build semaphore is not yet implemented.
-- Use hypothetical cost sensitivity script to check admission arithmetic, not as a provider quote or hard billing limit. Cost workflow [104](https://github.com/en0ma/Swarm/actions/runs/51450645211) was still running when this report was written.
+- Use hypothetical cost sensitivity script to check admission arithmetic, not as a provider quote or hard billing limit. Cost workflow [104](https://github.com/en0ma/Swarm/actions/runs/51450645211) completed successfully with 60 tests passing and zero failures.
 - Provider selection, current pricing, real-model quality, actual billed usage, independent shutdown safeguards and production workflow permission separation remain release gates. No paid provider activation is authorized.
+
+## Offline cost acceptance
+
+Run 104 evaluated 15 hypothetical rate/budget combinations: 13 admitted within the arithmetic budget, two rejected for insufficient budget. At $0.50/hour a $0.25 budget admits 900 seconds of execution with estimated total $0.15 including startup and cleanup. At $2/hour the same budget admits 270 seconds. These are not provider quotes or measured charges. Offline M5 acceptance is complete; real-provider benchmarking remains deferred.
