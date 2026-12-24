@@ -9,6 +9,7 @@ import {session} from "../kernel/session.ts";
 import {gateway} from "./gateway.ts";
 import {workspace} from "./workspace.ts";
 import {containerAgent} from "./container-agent.ts";
+import {semaphore} from "./semaphore.ts";
 import {verify} from "./verify.ts";
 import {worker} from "./worker.ts";
 import {withInstallationToken} from "../github/app.ts";
@@ -30,6 +31,7 @@ const {runtimeMs}=budgetWindow({budgetUsd:Number(required("SWARM_SESSION_BUDGET_
 const provider=beam({endpoint,token:key,model});
 await withInference(provider,{sessionId:randomUUID(),startupMs,runtimeMs},async(resource,signal)=>{
 const deadline=Date.now()+runtimeMs;
+const builds=semaphore(1);
 const g=await gateway({endpoint:resource.endpoint,key,model,maxRequests:60,maxTokens:120000,maxConcurrent:3,signal});
 try{
  await session(q,{maxAgents:3,deadline,projects:new Set(registry.keys()),projectLimits:new Map([...registry].map(([id,p])=>[id,p.maxAgents])),recover:async job=>{
@@ -47,7 +49,7 @@ try{
  const api=githubApi(p.repository,token);
  const identity=await api("GET","");
  if(identity.id!==p.repositoryId||identity.private!==false)throw Error("Repository identity mismatch or private checkout unsupported");
- return worker(job,p,{checkout:workspace,api,agent:opts=>containerAgent({...opts,image,gatewayUrl:g.url,gatewayToken:g.token,timeoutMs:Math.max(1,Math.min(p.agentTimeoutMs,deadline-Date.now()))}),verify:(checkout,commands)=>verify(checkout,commands,image,p.verifyTimeoutMs)});
+ return worker(job,p,{checkout:workspace,api,agent:opts=>containerAgent({...opts,image,gatewayUrl:g.url,gatewayToken:g.token,timeoutMs:Math.max(1,Math.min(p.agentTimeoutMs,deadline-Date.now()))}),verify:(checkout,commands)=>builds.run(()=>verify(checkout,commands,image,Math.max(1,Math.min(p.verifyTimeoutMs,deadline-Date.now()))),signal)});
  });
  }});
 }finally{await g.close();}
