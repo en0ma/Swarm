@@ -1,0 +1,58 @@
+name: Swarm operator
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options:
+          - inspect
+          - approve
+          - preflight
+        required: true
+      issue:
+        type: string
+      fingerprint:
+        type: string
+concurrency:
+  group: swarm-runtime
+  cancel-in-progress: false
+permissions:
+  contents: read
+  issues: read
+jobs:
+  operator:
+    if: github.repository == 'en0ma/Swarm' && github.ref == 'refs/heads/main' && github.actor == 'en0ma' && github.triggering_actor == 'en0ma'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    environment: swarm-operator
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Inspect
+        if: inputs.operation == 'inspect'
+        run: node scripts/inspect-task.ts "$TASK_ID"
+        env:
+          TASK_ID: ${{ inputs.issue }}
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Approve
+        if: inputs.operation == 'approve'
+        run: node scripts/approve-task.ts "$TASK_ID" "$TASK_FINGERPRINT"
+        env:
+          TASK_ID: ${{ inputs.issue }}
+          TASK_FINGERPRINT: ${{ inputs.fingerprint }}
+          SWARM_TRUSTED_AUTHORS: en0ma
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Project preflight
+        if: inputs.operation == 'preflight'
+        run: node scripts/project-preflight.ts
+        env:
+          SWARM_APP_ID: ${{ secrets.SWARM_APP_ID }}
+          SWARM_APP_KEY: ${{ secrets.SWARM_APP_KEY }}
+          SWARM_INSTALLATION_ID: ${{ secrets.SWARM_INSTALLATION_ID }}
