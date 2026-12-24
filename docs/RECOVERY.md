@@ -1,0 +1,3 @@
+# Recovery and dispatch prototype
+
+Dispatch isolates individual task failures and stops launching new tasks after a deadline. Reconciliation is a pure state decision: merged PR completes work, open PR enters review, orphan branch or closed PR blocks for human review, expired lease retries within attempt limits. Persisted leases, GitHub issue updates and ownership checks are not wired yet. Snapshot extraction supports bounded regular UTF-8 files only; rejects symlinks, hardlinks, executable changes and several obvious secret patterns. Run only after all worker processes have stopped, on a dedicated disposable workspace. Pattern matching is not comprehensive secret scanning. No live execution is enabled.

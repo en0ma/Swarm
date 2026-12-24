@@ -1,0 +1,15 @@
+{
+  "id": "canary-2",
+  "repository": "en0ma/swarm-canary-2",
+  "repositoryId": 1509166151,
+  "branch": "main",
+  "maxAgents": 1,
+  "verify": [
+    [
+      "node",
+      "-e",
+      "const fs=require('node:fs');if(fs.readFileSync('multi-proof.txt','utf8')!=='swarm multi verified\\n'||fs.readdirSync('.').sort().join(',')!=='README.md,multi-proof.txt')process.exit(1)"
+    ]
+  ],
+  "autoMerge": false
+}

@@ -1,0 +1,14 @@
+{
+  "id": "canary",
+  "repository": "en0ma/swarm-canary",
+  "repositoryId": 1508872411,
+  "branch": "main",
+  "verify": [
+    [
+      "node",
+      "-e",
+      "const fs=require('node:fs');if(fs.readFileSync('hello.txt','utf8')!=='hello swarm\\n'||fs.readdirSync('.').sort().join(',')!=='README.md,hello.txt')process.exit(1)"
+    ]
+  ],
+  "autoMerge": false
+}
