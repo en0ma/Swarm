@@ -1,6 +1,10 @@
 name: Swarm
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+      - feat/worker-runtime
 concurrency:
   group: swarm-runtime
   cancel-in-progress: false
@@ -9,8 +13,9 @@ permissions:
   issues: read
 jobs:
   swarm:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 10
+    if: github.repository == 'en0ma/Swarm'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -18,7 +23,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm test
-      - run: npm start
+      - name: Validate
+        run: npm test
+      - name: Build and smoke-test worker container
+        run: bash scripts/validate-container.sh
+      - name: Read-only queue inspection
+        run: npm start
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      - name: Scheduler benchmark
+        run: node scripts/benchmark.ts
+      - name: Container startup benchmark
+        run: node scripts/container-benchmark.ts
+      - name: Isolated agent throughput benchmark
+        run: |
+          for slots in 1 2 3; do
+            node scripts/agent-benchmark.ts "$slots"
+          done
+      - name: Recovery benchmark
+        run: node scripts/recovery-benchmark.ts
+      - name: Cost sensitivity benchmark
+        run: node scripts/cost-benchmark.ts

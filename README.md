@@ -1,15 +1,22 @@
 # Swarm
 
-Reusable issue-driven coding infrastructure: one ephemeral GitHub Actions runner, concurrent local workers, remote OpenAI-compatible inference. GitHub Issues are the durable queue.
+Reusable issue-driven coding infrastructure: one ephemeral GitHub Actions runner, concurrent isolated Pi workers, shared inference gateway and GitHub Issues as durable state.
 
-## Status
+## Offline infrastructure preview (release candidate)
 
-Experimental foundation. Do not run against sensitive repositories until isolation and recovery are validated. No automatic merging or GPU provisioning.
+Verified: 66 automated tests, three concurrent isolated Pi agents with scripted inference, scoped GitHub App authentication, real draft PR delivery across two repositories, dependency recovery, durable approval leases and journaled application planning. See [benchmark evidence](docs/BENCHMARKS.md) and [CI run 119](https://github.com/en0ma/Swarm/actions/runs/51518895982).
 
-## Architecture
+Paid inference is deliberately blocked in the live entrypoint. This is not a production coding service. Private checkout, complete secret scanning, independent provider expiration, actual model quality and billing remain unverified. No automatic merge.
 
-A deterministic TypeScript kernel schedules approved issues, resolves dependencies, supervises bounded agent processes and publishes reviewable changes. Pi is the first candidate; runtime adapters remain interchangeable. See `docs/ARCHITECTURE.md`.
+## Local validation
 
-## Activation
+Node.js 22.18 or newer: npm test. On a non-root Linux Docker host: bash scripts/validate-container.sh. The automatic Swarm workflow is read-only and does not inject App secrets.
 
-Configure a private deployment for private projects. Set up a scoped GitHub App and inference endpoint before enabling live execution. The initial workflow runs validation only.
+## Operator setup (after merge)
+
+1. Register a disposable target in projects/ and install a scoped GitHub App on that target only.
+2. Configure the swarm-operator GitHub environment with main-only deployment restrictions; move App secrets there and remove repository-level copies.
+3. Use the manual Swarm operator workflow on main for inspect, approve or preflight. Approval does not execute a task.
+4. Review draft deliverables manually. Live paid execution remains blocked.
+
+The operator workflow is repository- and owner-specific and requires adaptation for other deployments. See [operator guide](docs/OPERATOR.md), [architecture](docs/ARCHITECTURE.md), [remote inference](docs/REMOTE-INFERENCE.md) and [release checklist](docs/RELEASE.md).

@@ -1,13 +1,16 @@
 {
   "id": "example",
   "repository": "en0ma/example",
+  "repositoryId": 123456789,
   "branch": "main",
-  "engine": "pi",
-  "model": "coding-default",
   "maxAgents": 2,
+  "agentTimeoutMs": 600000,
+  "verifyTimeoutMs": 120000,
   "verify": [
-    "npm test"
+    [
+      "npm",
+      "test"
+    ]
   ],
-  "autoMerge": false,
-  "monthlyBudgetUsd": 20
+  "autoMerge": false
 }

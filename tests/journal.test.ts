@@ -1,0 +1,7 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {journaledCreate,type Entry,type Journal} from "../src/planner/journal.ts";
+function memory(){const entries=new Map<string,Entry>();const j:Journal={read:async k=>entries.get(k),reserve:async k=>{if(entries.has(k))throw Error("Already reserved");entries.set(k,{state:"pending"});},commit:async(k,number)=>{if(entries.get(k)?.state!=="pending")throw Error("Not pending");entries.set(k,{state:"created",number});}};return j;}
+test("journal reuses verified issue without listing",async()=>{const j=memory();let calls=0;const create=async()=>{calls++;return 42;};const verify=async(n:number)=>assert.equal(n,42);assert.equal(await journaledCreate(j,"task",create,verify),42);assert.equal(await journaledCreate(j,"task",create,verify),42);assert.equal(calls,1);});
+test("lost response blocks further writes",async()=>{const j=memory();let calls=0;const create=async()=>{calls++;throw Error("Lost response");};await assert.rejects(journaledCreate(j,"task",create,async()=>{}));await assert.rejects(journaledCreate(j,"task",create,async()=>{}),/Uncertain/);assert.equal(calls,1);});
+test("concurrent reservation permits one create",async()=>{const j=memory();let calls=0;const run=()=>journaledCreate(j,"task",async()=>{calls++;return 42;},async()=>{});const results=await Promise.allSettled([run(),run()]);assert.equal(calls,1);assert.equal(results.filter(r=>r.status==="fulfilled").length,1);});
